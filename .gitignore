@@ -427,3 +427,24 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# JetBrains Rider
+.idea/
+
+# Unity (samples project + UPM package)
+samples/**/Library/
+samples/**/Temp/
+samples/**/Logs/
+samples/**/UserSettings/
+samples/**/obj/
+# Unity .meta files carry asset GUIDs and must be committed — undo the VS template's *.meta rule above
+!unity/**/*.meta
+!samples/**/*.meta
+
+# Claude Code local
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS
+.DS_Store
+Thumbs.db
