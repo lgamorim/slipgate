@@ -6,7 +6,7 @@ the same repo follow core unchanged.
 
 - This module and the Unity archetype imported with it, if any —
   `archetype/unity-game.md` or `archetype/unity-package.md` — describe
-  Unity `6.3` LTS (editor `6000.3`), the latest Unity LTS release. No
+  Unity `6.7` LTS (editor `6000.7`), the latest Unity LTS release. No
   earlier release is supported: code calls that release's APIs directly,
   with no back-compat shim. A project whose editor is a newer release —
   `m_EditorVersion` in `ProjectSettings/ProjectVersion.txt` of the Unity
@@ -47,6 +47,24 @@ the same repo follow core unchanged.
   The build gate for this code is a zero-warning Editor compile; core's
   `EnforceCodeStyleInBuild` and `dotnet format` gates apply to SDK-style
   projects only.
+- A project created with this release has domain reload on entering
+  Play mode disabled, so a static keeps its value from one Play session
+  to the next. The Editor's own analyzer reports a static field,
+  auto-property, or event that can carry state across sessions —
+  `UAL0010` on its type and `UAL0013` on the member — as a warning,
+  which `-warnaserror` fails on. A member it reports carries
+  `[AutoStaticsCleanup]` (`Unity.Scripting.LifecycleManagement`), which
+  resets it each time play starts, before a `SubsystemRegistration`
+  method or any `Awake` runs; the member's type, and each type that
+  contains that type, is then `partial`. Where the compile then
+  reports `UAL0011`, or `CS8785` naming
+  `AutoStaticsCleanupCodeGenerator`, Unity cannot reset the member,
+  and the change asks the maintainer how to change the member. A
+  reported member carries `[NoAutoStaticsCleanup]` instead, which
+  leaves its value alone, in two cases only: its type resets it in a
+  method that carries `[RuntimeInitializeOnLoadMethod]` with
+  `RuntimeInitializeLoadType.SubsystemRegistration`, or an archetype
+  imported with this module names it. The analysis is never turned off.
 - A value whose type derives from `UnityEngine.Object` is null-checked with
   `== null` or `!= null`. Never `is null`, `is not null`, `?.`, `??`, or
   `??=`: they bypass Unity's overloaded equality and treat a destroyed
@@ -58,9 +76,11 @@ the same repo follow core unchanged.
   `[SerializeField] private` field — never a public field, and never an
   auto-property marked `[field: SerializeField]`, whose backing field the
   compiler generates and names rather than the code declaring it. A
-  property, record, `readonly` or `static` field, or `Dictionary` is not
-  serialized at all. Core's "prefer records / `readonly`" applies to the
-  types Unity does not serialize. A serialized field is renamed only together
+  property, record, or `readonly` or `static` field is not serialized
+  at all, and a dictionary is serialized only as a field whose declared
+  type is `Dictionary<TKey, TValue>` itself. Core's "prefer records /
+  `readonly`" applies to the types Unity does not serialize. A
+  serialized field is renamed only together
   with `[FormerlySerializedAs("oldName")]`. A field typed as an interface or
   abstract class whose values are `[Serializable]` plain classes carries
   `[SerializeReference]`; a field whose values derive from
@@ -123,7 +143,8 @@ the same repo follow core unchanged.
   the predefined name Unity documents for it, so core's `Async` suffix does
   not apply to it. Write an `IEnumerator` coroutine only where an API other
   than `StartCoroutine` requires one: a `[UnityTest]`, `[UnitySetUp]`,
-  or `[UnityTearDown]` method, written only when the method yields a
+  `[UnityTearDown]`, `[UnityOneTimeSetUp]`, or `[UnityOneTimeTearDown]`
+  method, written only when the method yields a
   `UnityEngine.TestTools` instruction — `EnterPlayMode`,
   `ExitPlayMode`, `RecompileScripts`, `WaitForDomainReload`, or a
   custom `IEditModeTestYieldInstruction`.
@@ -136,7 +157,7 @@ the same repo follow core unchanged.
 - Logic that depends on time — elapsed or absolute — takes it as a
   parameter, read from `Time.deltaTime`, `Time.fixedDeltaTime`, or
   `Time.time` at the component boundary. This replaces core's
-  `TimeProvider`, which neither of Unity's API compatibility levels
+  `TimeProvider`, which none of Unity's API compatibility levels
   includes.
 - Code Unity runs every frame or every physics step — `Update`, `LateUpdate`,
   `FixedUpdate`, `OnGUI`, the `OnCollisionStay`/`OnTriggerStay` family, a
@@ -204,16 +225,18 @@ the same repo follow core unchanged.
   `async Task`, as tests are; the Test Framework awaits them. Setup or
   teardown that yields one of the instructions the async rule above
   names is instead an `IEnumerator` method carrying `[UnitySetUp]` or
-  `[UnityTearDown]`. No method carries `[UnityOneTimeSetUp]` or
-  `[UnityOneTimeTearDown]`: in Test Framework `1.6.0`, the release the
-  LTS bundles, neither performs an instruction it yields.
+  `[UnityTearDown]`, or `[UnityOneTimeSetUp]` or
+  `[UnityOneTimeTearDown]` when it runs once for the fixture.
 - A test that yields `EnterPlayMode`, or whose `[UnitySetUp]` does, has
   a `[UnityTearDown]` that yields `ExitPlayMode` while
   `EditorApplication.isPlaying` is `true`: a failing assertion skips the
   rest of the test's body, so an exit there is not enough. The body may
   also yield `ExitPlayMode` wherever it leaves Play mode — at its end,
   or before it checks state after leaving; the teardown then finds the
-  Editor out of Play mode and yields nothing. `ExitPlayMode` throws
+  Editor out of Play mode and yields nothing. A fixture whose
+  `[UnityOneTimeSetUp]` yields `EnterPlayMode` has a
+  `[UnityOneTimeTearDown]` that yields `ExitPlayMode` under the same
+  condition. `ExitPlayMode` throws
   when the Editor is not in Play mode, and the next `EnterPlayMode`
   throws when it still is.
 - Keep the default Force Text asset serialization and Visible Meta Files

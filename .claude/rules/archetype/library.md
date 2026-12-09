@@ -9,28 +9,35 @@ Structure (deltas from `core/architecture.md`)
 
 Packaging & compatibility
 - `dotnet pack` runs in CI from day one so packaging bugs surface early.
-- The package **claims** a target framework (TFM) or an operating system
-  when its maintainer has said the package supports it. "Supported" is
-  always that claim, never Microsoft's support for a .NET release. Each
-  packed project's `TargetFrameworks` lists exactly the claimed TFMs
-  (e.g. `net10.0;net11.0`), and the CI job that runs the tests lists
-  exactly the claimed operating systems.
+- A packed project **claims** a target framework (TFM) when the
+  maintainer has said its package supports it, and the repo claims an
+  operating system when the maintainer has said its packages support
+  it. "Supported" is always that claim, never Microsoft's support for a
+  .NET release. Each packed project's `TargetFrameworks` lists exactly
+  the TFMs it claims (e.g. `net10.0;net11.0`), and the CI job that runs
+  the tests lists exactly the claimed operating systems.
+- A repo that packs several projects keeps their claimed TFMs apart:
+  one may claim a TFM another does not, and each rule below binds a
+  packed project by its own claimed TFMs and its own test TFMs. A
+  packed project's test projects are the ones the Structure rule names
+  for it.
 - A TFM or an operating system is added to the claims or removed from
   them on the maintainer's instruction alone. Removing a TFM is a
   breaking change under the semantic-versioning rule below.
-- CI runs the tests on every OS the package claims, against the build
-  for each claimed TFM. Each test project targets every claimed TFM that
-  names a runtime — every one but a `netstandard` TFM — so `dotnet test`
-  runs that TFM's build on its own runtime.
+- CI runs the tests on every claimed OS, against each packed project's
+  build for each TFM it claims. Each of its test projects targets every
+  TFM it claims that names a runtime — every one but a `netstandard`
+  TFM — so `dotnet test` runs that TFM's build on its own runtime.
 - A `netstandard` TFM names no runtime, so its build is tested on a
-  **test TFM**: one the maintainer names for it, which each test project
-  targets besides. A test TFM meets two conditions. The package does not
-  claim it. And for it the test project's reference to the packed
-  project resolves to that `netstandard` build, with no
+  **test TFM**: one the maintainer names for it, which each of the
+  packed project's test projects targets besides. A test TFM meets two
+  conditions. The packed project does not claim it. And for it the
+  test project's reference to the packed project resolves to that
+  `netstandard` build, with no
   `SetTargetFramework` on the reference: under the test TFM, the test
   project's `obj/project.assets.json` then gives that .NET Standard
   version as the packed project's `framework`. A reference resolves to
-  the nearest compatible build: a package claiming
+  the nearest compatible build: a project claiming
   `netstandard2.1;net11.0` gives a `net10.0` test project its
   `netstandard2.1` build, and one claiming `netstandard2.1;net10.0`
   gives a `net11.0` test project its `net10.0` build. A change that
@@ -43,8 +50,8 @@ Packaging & compatibility
   tests that target it on the claimed operating systems the maintainer
   names for it, and on no other. A change that would make such a TFM a
   claimed TFM or a test TFM, or would add or remove an operating
-  system while the package has such a TFM, first asks the maintainer
-  which those are.
+  system while a packed project has such a TFM, first asks the
+  maintainer which those are.
 - A claimed TFM stays when its .NET release goes out of support, and so
   does a test TFM. When the SDK, a package, or a tool reports, as an
   error or a warning, that such a TFM is out of support, or that it
