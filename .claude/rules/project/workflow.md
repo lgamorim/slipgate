@@ -1,0 +1,12 @@
+# Workflow — Slipgate
+
+Adds to `core/workflow-core.md` and `overlays/workflow-team.md`.
+
+- Work is organized in two tiers: a **phase** is a versioned slice of the roadmap (design doc §6); a **milestone (M-number)** is a PR-sized unit of work inside a phase. M-numbers are globally sequential across the project and are assigned during phase planning — the design doc names phases, not M-numbers.
+- For each phase, draft a plan first — including its breakdown into M-number milestones — and present it to the user; execution starts only after the user approves the plan.
+- Every milestone's work happens on a `feature/M<number>-<desc>` branch — one branch and one squash-merged PR per milestone.
+- Branch protection on `master` requires a pull request and passing CI checks, with zero required approving reviews: Slipgate has a single maintainer, and GitHub does not let an author approve their own pull request. The review a pull request needs is the agent review of `overlays/workflow-agent-review-team.md`, which the maintainer adjudicates before merging.
+- Versioning follows semantic versioning: each phase gets its own minor version (Phase 1 → `0.1.x`, Phase 2 → `0.2.x`, …). Exceptions: Phase 0 (the spike) is `0.0.x` and publishes no package; the final pre-1.0 phase closes at `v1.0.0` instead of its `0.Y.0`. Before `1.0.0` the public API is still forming, so a breaking change rides the phase's minor version; the major-bump rule of `archetype/library.md` binds from `1.0.0` on.
+- When a phase completes, tag it on the default branch with an annotated tag (e.g., `git tag -a v0.1.0 -m "..."`) and push the tag to GitHub for reference.
+- `PackageVersion` carries a prerelease suffix (`X.Y.0-preview.N`) during a phase's active development. Closing the phase drops the suffix to the clean `X.Y.0` in the same commit that gets tagged, so the tag always matches the package version it marks exactly. The next phase's first commit starts the new prerelease line (`X.(Y+1).0-preview.1`). The `version` in the UPM package's `package.json` always equals `PackageVersion`.
+- Each phase has one matching GitHub milestone (titled `Phase N — <Name> (0.Y.x)`), not one per M-number; every M-number's PR in that phase is associated with the phase's milestone on creation, and the milestone is closed when the phase's final PR merges. The milestone's description lists each composing M-number with its own description as a bullet, so the phase-level summary and the per-milestone detail both stay visible in one place.
