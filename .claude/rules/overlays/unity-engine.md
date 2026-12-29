@@ -6,7 +6,7 @@ the same repo follow core unchanged.
 
 - This module and the Unity archetype imported with it, if any —
   `archetype/unity-game.md` or `archetype/unity-package.md` — describe
-  Unity `6.3` LTS (editor `6000.3`), the latest Unity LTS release. No
+  Unity `6.7` LTS (editor `6000.7`), the latest Unity LTS release. No
   earlier release is supported: code calls that release's APIs directly,
   with no back-compat shim. A project whose editor is a newer release —
   `m_EditorVersion` in `ProjectSettings/ProjectVersion.txt` of the Unity
@@ -29,24 +29,57 @@ the same repo follow core unchanged.
   included platform is Editor — Editor scripts are not available in player
   builds.
 - Compiler arguments — `-nullable:enable` and `-warnaserror` — live in
-  `csc.rsp` at the root of the `Assets/` folder of the Unity project the repo
-  builds and tests in (for a package, the project its tests run in), never in
-  Player Settings' Additional Compiler Arguments, since an argument defined in
-  both can cause errors. Install `Microsoft.Unity.Analyzers` in that project
+  a `csc.rsp` that holds both, in the folder of each `.asmdef` the repo
+  holds that is not part of third-party content: the change that adds
+  an `.asmdef` adds its `csc.rsp`. That file applies to its own
+  assembly alone, not to one whose `.asmdef` sits in a subfolder or to
+  one that references it. No `csc.rsp` at the root of `Assets/` holds
+  either argument: a file there reaches every assembly the project
+  compiles from source that has no `csc.rsp` of its own, packages
+  included, and `com.unity.ugui` fails to compile under both. Neither
+  goes in Player Settings' Additional Compiler Arguments, since an
+  argument defined there and in a `csc.rsp` can cause errors. Install
+  `Microsoft.Unity.Analyzers` in the Unity project the repo builds and
+  tests in (for a package, the project its tests run in)
   as a DLL labelled `RoslynAnalyzer`, with no platform enabled in its
   import settings, in `Assets/Microsoft.Unity.Analyzers/`, with no
   `.asmdef` in that folder or directly in `Assets/`, and put a
   `Default.ruleset` at that `Assets/` root
   raising `UNT0007`, `UNT0008`, `UNT0023`, and `UNT0029` from
   their default `Info` to `Warning`, so the Editor compile reports its
-  diagnostics and `-warnaserror` fails on them. Placed so, all three
-  reach the assemblies that `.asmdef` files define, under `Assets/` and
-  in a package referenced by local path; an analyzer DLL in an
-  `.asmdef`'s folder or anywhere below it analyzes only that assembly
-  and those that reference it.
-  The build gate for this code is a zero-warning Editor compile; core's
+  diagnostics and `-warnaserror` fails on them. Placed so, the DLL and
+  the ruleset reach the assemblies that `.asmdef` files define, under
+  `Assets/` and in a package referenced by local path; an analyzer DLL
+  in an `.asmdef`'s folder or anywhere below it analyzes only that
+  assembly and those that reference it.
+  The build gate for this code is the Editor compile, which those
+  `csc.rsp` files make fail on any warning in their assemblies; a
+  warning in an assembly with no such file — a package's, or one in
+  third-party content — fails nothing. Core's
   `EnforceCodeStyleInBuild` and `dotnet format` gates apply to SDK-style
   projects only.
+- A project created with this release has domain reload on entering
+  Play mode disabled, so a static keeps its value from one Play session
+  to the next. The Editor's own analyzer reports a static field,
+  auto-property, or event that can carry state across sessions —
+  `UAL0010` on its type and `UAL0013` on the member — as a warning,
+  which `-warnaserror` fails on. A member it reports carries
+  `[AutoStaticsCleanup]` (`Unity.Scripting.LifecycleManagement`), which
+  resets it each time play starts, before a `SubsystemRegistration`
+  method or any `Awake` runs; the member's type, and each type that
+  contains that type, is then `partial`. Where the compile then
+  reports `UAL0011`, or `CS8785` naming
+  `AutoStaticsCleanupCodeGenerator`, Unity cannot reset the member,
+  and the change asks the maintainer how to change the member. A
+  reported member carries `[NoAutoStaticsCleanup]` instead, which
+  leaves its value alone, in three cases only: its type resets it in a
+  method that carries `[RuntimeInitializeOnLoadMethod]` with
+  `RuntimeInitializeLoadType.SubsystemRegistration`; it is a
+  `static readonly` field or a get-only auto-property whose value
+  nothing modifies, the state of an object and the contents of a
+  collection it holds included, in whichever assembly it sits; or an
+  archetype imported with this module names it. The analysis is never
+  turned off.
 - A value whose type derives from `UnityEngine.Object` is null-checked with
   `== null` or `!= null`. Never `is null`, `is not null`, `?.`, `??`, or
   `??=`: they bypass Unity's overloaded equality and treat a destroyed
@@ -58,9 +91,11 @@ the same repo follow core unchanged.
   `[SerializeField] private` field — never a public field, and never an
   auto-property marked `[field: SerializeField]`, whose backing field the
   compiler generates and names rather than the code declaring it. A
-  property, record, `readonly` or `static` field, or `Dictionary` is not
-  serialized at all. Core's "prefer records / `readonly`" applies to the
-  types Unity does not serialize. A serialized field is renamed only together
+  property, record, or `readonly` or `static` field is not serialized
+  at all, and a dictionary is serialized only as a field whose declared
+  type is `Dictionary<TKey, TValue>` itself. Core's "prefer records /
+  `readonly`" applies to the types Unity does not serialize. A
+  serialized field is renamed only together
   with `[FormerlySerializedAs("oldName")]`. A field typed as an interface or
   abstract class whose values are `[Serializable]` plain classes carries
   `[SerializeReference]`; a field whose values derive from
@@ -123,7 +158,8 @@ the same repo follow core unchanged.
   the predefined name Unity documents for it, so core's `Async` suffix does
   not apply to it. Write an `IEnumerator` coroutine only where an API other
   than `StartCoroutine` requires one: a `[UnityTest]`, `[UnitySetUp]`,
-  or `[UnityTearDown]` method, written only when the method yields a
+  `[UnityTearDown]`, `[UnityOneTimeSetUp]`, or `[UnityOneTimeTearDown]`
+  method, written only when the method yields a
   `UnityEngine.TestTools` instruction — `EnterPlayMode`,
   `ExitPlayMode`, `RecompileScripts`, `WaitForDomainReload`, or a
   custom `IEditModeTestYieldInstruction`.
@@ -136,7 +172,7 @@ the same repo follow core unchanged.
 - Logic that depends on time — elapsed or absolute — takes it as a
   parameter, read from `Time.deltaTime`, `Time.fixedDeltaTime`, or
   `Time.time` at the component boundary. This replaces core's
-  `TimeProvider`, which neither of Unity's API compatibility levels
+  `TimeProvider`, which none of Unity's API compatibility levels
   includes.
 - Code Unity runs every frame or every physics step — `Update`, `LateUpdate`,
   `FixedUpdate`, `OnGUI`, the `OnCollisionStay`/`OnTriggerStay` family, a
@@ -178,7 +214,15 @@ the same repo follow core unchanged.
   Test Framework removes nothing between tests; `Object.Destroy` logs
   an error in an EditMode test and, in a PlayMode test, destroys the
   object only after the current frame's update, so a test that starts
-  in the same frame still finds it.
+  in the same frame still finds it. In a fixture where a test yields
+  `EnterPlayMode`, or the `[UnitySetUp]` does, every test destroys
+  them instead in the `[UnityTearDown]` the rule on `EnterPlayMode`
+  below requires, after that method's two steps, which yield nothing
+  after a test that did not enter Play mode. `[TearDown]` runs before
+  `[UnityTearDown]`, with the Editor still in Play mode after a test
+  that entered it, and a GameObject that was in the scene when Play
+  mode was entered and is destroyed before the exit completes is in
+  the scene again after it.
 - A PlayMode test creates the objects it needs — a `GameObject` with
   the components under test, or an instance of the prefab under test —
   and loads no scene that ships in a player.
@@ -204,24 +248,124 @@ the same repo follow core unchanged.
   `async Task`, as tests are; the Test Framework awaits them. Setup or
   teardown that yields one of the instructions the async rule above
   names is instead an `IEnumerator` method carrying `[UnitySetUp]` or
-  `[UnityTearDown]`. No method carries `[UnityOneTimeSetUp]` or
-  `[UnityOneTimeTearDown]`: in Test Framework `1.6.0`, the release the
-  LTS bundles, neither performs an instruction it yields.
+  `[UnityTearDown]`, or `[UnityOneTimeSetUp]` or
+  `[UnityOneTimeTearDown]` when it runs once for the fixture.
 - A test that yields `EnterPlayMode`, or whose `[UnitySetUp]` does, has
-  a `[UnityTearDown]` that yields `ExitPlayMode` while
-  `EditorApplication.isPlaying` is `true`: a failing assertion skips the
-  rest of the test's body, so an exit there is not enough. The body may
-  also yield `ExitPlayMode` wherever it leaves Play mode — at its end,
-  or before it checks state after leaving; the teardown then finds the
-  Editor out of Play mode and yields nothing. `ExitPlayMode` throws
-  when the Editor is not in Play mode, and the next `EnterPlayMode`
-  throws when it still is.
+  a `[UnityTearDown]` that leaves Play mode in two steps: it yields
+  `ExitPlayMode` if `EditorApplication.isPlayingOrWillChangePlaymode`
+  is `true`, then yields `null` while `EditorApplication.isPlaying` is
+  `true`. A failing assertion skips the rest of the test's body, so an
+  exit there is not enough. Where the body leaves Play mode itself — at
+  its end, or before it checks state after leaving — it takes the same
+  two steps; the teardown then finds both properties `false` and yields
+  nothing. A fixture whose `[UnityOneTimeSetUp]` yields `EnterPlayMode`
+  has a `[UnityOneTimeTearDown]` that takes the same two steps.
+  `ExitPlayMode` throws when `isPlayingOrWillChangePlaymode` is
+  `false`, and `EnterPlayMode` throws when `isPlaying` is `true`. Once
+  code has set `isPlaying` to `false`, `isPlayingOrWillChangePlaymode`
+  reads `false` at once and `isPlaying` stays `true` until the exit
+  completes: the first step then yields nothing, and the second waits
+  the exit out. Domain reload on entering Play mode stays disabled, as
+  a project created with this release has it: in Project Settings'
+  Editor tab, under Enter Play Mode Settings,
+  `When entering Play Mode` is `Reload Scene only`, the default, or
+  `Do not reload Domain or Scene`. This rule and the rule above on
+  destroying objects assume it. With domain reload enabled, where a
+  test's body yields `EnterPlayMode`, the Test Framework runs
+  `[SetUp]` a second time after the reload, in Play mode, and the
+  objects its first run created stay in the scene after the exit with
+  no field holding them, where the tests that follow find them.
+  Domain reload is disabled where `ProjectSettings/EditorSettings.asset`
+  of the Unity project the repo builds and tests in holds
+  `m_EnterPlayModeOptionsEnabled: 1` with `m_EnterPlayModeOptions: 1`,
+  as a project created with this release does, or with
+  `m_EnterPlayModeOptions: 3`, scene reload being disabled too. Where
+  the file holds neither pair, a change that would add a yield of
+  `EnterPlayMode` first asks the maintainer.
 - Keep the default Force Text asset serialization and Visible Meta Files
   modes. Commit every asset together with its `.meta` file, which holds the
   ID references resolve through, and move or rename assets inside the Editor.
   Never commit `Library/`, `Temp/`, `obj/`, `Logs/`, `UserSettings/`, player
   build output, or the IDE-generated `.csproj`/`.sln` files.
 - Never hand-edit a file Unity serializes as YAML (its first line is
-  `%YAML`): scenes, prefabs, and other assets. Change it in the Editor or
-  through an Editor script, and resolve its merge conflicts with
-  UnityYAMLMerge.
+  `%YAML`): scenes, prefabs, and other assets. Never hand-edit a
+  `.meta` file either: it holds its asset's import settings as well
+  as the asset's ID. Change either kind of file in the Editor or
+  through an Editor script. No `.meta` file is written by hand. One
+  that comes with its file or folder from outside the project, or
+  from the repository's history, is committed as it came. A copy of
+  a file or a folder the project holds is made without its `.meta`.
+  Where a change adds a file or a folder Unity imports that then has
+  none, it commits the `.meta` the Editor creates for it on import.
+- A merge conflict in a file the rule above covers is never resolved
+  by editing the file's text. `.gitattributes` routes `*.unity` and
+  `*.prefab`, and no other pattern, to a merge driver named
+  `unityyamlmerge`, which runs UnityYAMLMerge, the tool the Editor
+  ships. Git reads a driver's command from its configuration, which
+  no commit carries: each clone holds the command as
+  `merge.unityyamlmerge.driver` in its own configuration, never the
+  global one, and the command runs the UnityYAMLMerge of the editor
+  installation whose version is `m_EditorVersion` in
+  `ProjectSettings/ProjectVersion.txt` of the Unity project the repo
+  builds and tests in. A clone that does not define the driver merges
+  a scene or a prefab as text and reports nothing. Before a merge, a
+  rebase, a cherry-pick, a revert, or a `git stash apply` or
+  `git stash pop`, the change therefore runs
+  `git config --local --get merge.unityyamlmerge.driver` in the clone
+  in either of two cases: the operation's incoming commits change a
+  `*.unity` or `*.prefab` file, or the working tree or the index holds
+  an uncommitted change to one, an untracked file not counting. Where it
+  prints nothing, or a driver command that does not run that installation's
+  UnityYAMLMerge with exactly the arguments this rule gives, the change sets
+  the driver's command in that configuration. The incoming commits are the
+  ones a merge brings in that the current branch lacks, the ones a rebase
+  replays, the ones a cherry-pick picks, the ones a revert reverts,
+  and the stash entry a `git stash apply` or `git stash pop` applies,
+  which is a commit. A commit changes a file where the file differs
+  between that commit and any one of its parents, so a change that a
+  later incoming commit undoes still counts. A stash entry is judged against
+  its first parent alone, the commit it was made on. Git runs the driver for
+  a file only where both sides of the operation changed it, and a
+  rebase that stashes an uncommitted change applies it again as one
+  side. Where a merge, a rebase, or a cherry-pick all the same leaves
+  conflict markers in a scene or a prefab, the change aborts it, sets
+  the command, and repeats it. Where the command is to be set and the
+  machine holds no installation of that editor version, the change
+  does not run or repeat the operation: it first asks the maintainer.
+  The driver's command is the tool's path followed by
+  `merge -h -p --fallback none --force %O %B %A %A`, and nothing
+  else. The second `%A` is where the tool writes the merge: without
+  it the tool prints the merge and leaves the file as it was.
+  `--force`: Git hands a merge driver files with no extension, and
+  without it the tool merges no file whose name does not end in
+  `.unity` or `.prefab`. `--fallback none`: without it the tool hands
+  a conflict to another merge tool, and where it finds none it writes
+  no file, so the other side's changes that do not conflict are lost.
+  `-h`: without it the tool reports an error in a dialog and waits
+  there. `-p`: for a value in conflict the file then holds the one
+  from the side Git passes as `%B`. No other file goes through the
+  tool: it cannot read a `.meta` file, and with `--force` it can keep
+  both sides' values of one material property and report no conflict.
+  Where UnityYAMLMerge reports a conflict in a scene or a prefab, it
+  has merged the changes that do not conflict: the change asks the
+  maintainer which side's value stands for each conflict reported and
+  sets that value in the Editor or through an Editor script. A
+  conflict Git reports in any other such file is resolved by taking
+  one side's file whole and making the other side's change again in
+  the Editor or through an Editor script. Git's index holds the file
+  at three stages while it is in conflict: stage `1` is the version
+  Git took as the base of both sides, stage `2` the side Git calls
+  `ours`, and stage `3` the side it calls `theirs`. The side taken
+  is the one whose stage differs from stage `1` in more lines, the
+  added and the removed lines `git diff --numstat` reports between
+  the two stages counted together. Where the file has no stage `1`,
+  each side's count is the number of lines its stage holds. Where
+  the two counts are equal, the side taken is stage `2`. Where both
+  sides changed the same value, the change first asks the maintainer
+  which stands. Neither procedure applies to a file the rule above
+  covers that is in conflict with no stage `2` or no stage `3`, a
+  scene or a prefab included, and one with stage `1` alone included,
+  whatever Git or UnityYAMLMerge has written for it: no count is
+  taken and no value is asked for. The change first asks the
+  maintainer what becomes of the file, naming the stages it has, and
+  does what the answer says.
