@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net8.0 is the test TFM for Slipgate.Core's netstandard2.1 build; net10.0 tests its net10.0 build. -->
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Slipgate.Core\Slipgate.Core.csproj" />
+  </ItemGroup>
+
+</Project>
