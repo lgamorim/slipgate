@@ -47,6 +47,9 @@ dotnet_naming_style.camel_case.capitalization = camel_case
 dotnet_naming_style.underscore_camel_case.required_prefix = _
 dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 
+dotnet_naming_style.s_underscore_camel_case.required_prefix = s_
+dotnet_naming_style.s_underscore_camel_case.capitalization = camel_case
+
 dotnet_naming_style.i_prefix.required_prefix = I
 dotnet_naming_style.i_prefix.capitalization = pascal_case
 
@@ -63,15 +66,19 @@ dotnet_naming_symbols.types_and_members.applicable_kinds = namespace, class, str
 dotnet_naming_symbols.constants.applicable_kinds = field, local
 dotnet_naming_symbols.constants.required_modifiers = const
 
-dotnet_naming_symbols.private_static_readonly_fields.applicable_kinds = field
-dotnet_naming_symbols.private_static_readonly_fields.applicable_accessibilities = private
-dotnet_naming_symbols.private_static_readonly_fields.required_modifiers = static, readonly
+dotnet_naming_symbols.private_or_internal_static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.private_or_internal_static_readonly_fields.applicable_accessibilities = private, internal
+dotnet_naming_symbols.private_or_internal_static_readonly_fields.required_modifiers = static, readonly
 
-dotnet_naming_symbols.private_fields.applicable_kinds = field
-dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_or_internal_static_fields.applicable_kinds = field
+dotnet_naming_symbols.private_or_internal_static_fields.applicable_accessibilities = private, internal
+dotnet_naming_symbols.private_or_internal_static_fields.required_modifiers = static
 
-dotnet_naming_symbols.non_private_fields.applicable_kinds = field
-dotnet_naming_symbols.non_private_fields.applicable_accessibilities = public, internal, protected, protected_internal, private_protected
+dotnet_naming_symbols.private_or_internal_fields.applicable_kinds = field
+dotnet_naming_symbols.private_or_internal_fields.applicable_accessibilities = private, internal
+
+dotnet_naming_symbols.other_fields.applicable_kinds = field
+dotnet_naming_symbols.other_fields.applicable_accessibilities = public, protected, protected_internal, private_protected
 
 dotnet_naming_symbols.locals_and_parameters.applicable_kinds = local, parameter
 
@@ -91,22 +98,27 @@ dotnet_naming_rule.constants_are_pascal_case.symbols = constants
 dotnet_naming_rule.constants_are_pascal_case.style = pascal_case
 dotnet_naming_rule.constants_are_pascal_case.severity = warning
 
-dotnet_naming_rule.private_static_readonly_fields_are_pascal_case.symbols = private_static_readonly_fields
-dotnet_naming_rule.private_static_readonly_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.private_static_readonly_fields_are_pascal_case.severity = warning
+dotnet_naming_rule.private_or_internal_static_readonly_fields_are_pascal_case.symbols = private_or_internal_static_readonly_fields
+dotnet_naming_rule.private_or_internal_static_readonly_fields_are_pascal_case.style = pascal_case
+dotnet_naming_rule.private_or_internal_static_readonly_fields_are_pascal_case.severity = warning
 
-dotnet_naming_rule.private_fields_are_underscore_camel_case.symbols = private_fields
-dotnet_naming_rule.private_fields_are_underscore_camel_case.style = underscore_camel_case
-dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = warning
+dotnet_naming_rule.private_or_internal_static_fields_start_with_s_underscore.symbols = private_or_internal_static_fields
+dotnet_naming_rule.private_or_internal_static_fields_start_with_s_underscore.style = s_underscore_camel_case
+dotnet_naming_rule.private_or_internal_static_fields_start_with_s_underscore.severity = warning
 
-dotnet_naming_rule.non_private_fields_are_pascal_case.symbols = non_private_fields
-dotnet_naming_rule.non_private_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.non_private_fields_are_pascal_case.severity = warning
+dotnet_naming_rule.private_or_internal_fields_start_with_underscore.symbols = private_or_internal_fields
+dotnet_naming_rule.private_or_internal_fields_start_with_underscore.style = underscore_camel_case
+dotnet_naming_rule.private_or_internal_fields_start_with_underscore.severity = warning
+
+dotnet_naming_rule.other_fields_are_pascal_case.symbols = other_fields
+dotnet_naming_rule.other_fields_are_pascal_case.style = pascal_case
+dotnet_naming_rule.other_fields_are_pascal_case.severity = warning
 
 dotnet_naming_rule.locals_and_parameters_are_camel_case.symbols = locals_and_parameters
 dotnet_naming_rule.locals_and_parameters_are_camel_case.style = camel_case
 dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = warning
 
-# Test methods are named Should_ExpectedOutcome_When_Scenario, with no Async suffix.
+# Test methods are named Should_ExpectedOutcome_When_Scenario, with no Async suffix. Under test/
+# an async method keeps the PascalCase check and loses only the suffix check.
 [test/**.cs]
-dotnet_naming_rule.async_methods_end_with_async.severity = none
+dotnet_naming_rule.async_methods_end_with_async.style = pascal_case

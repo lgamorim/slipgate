@@ -24,7 +24,7 @@ Cross-cutting invariants that span layers:
 - FGD is **generated output** from C# attributes (`[PointEntity]`, `[BrushEntity]`, `[EntityProperty]`) via a Roslyn source generator (`src/Slipgate.Generators/`) with a reflection fallback — both paths pass the same tests. C# components are the single source of truth for entities.
 - Differential testing against func_godot output is the geometry acceptance bar.
 
-Path-scoped rules live in `.claude/rules/project/` — `parsers.md`, `geometry.md`, `unity.md`, `generators.md`, `cli.md`, `frameworks.md`, `testing.md`, and `ci.md` apply when touching those areas and carry the binding invariants (epsilons, winding order, special texture routing, etc.).
+Path-scoped rules live in `.claude/rules/project/` — `parsers.md`, `geometry.md`, `unity.md`, `generators.md`, `cli.md`, `frameworks.md`, `testing.md`, `ci.md`, and `naming.md` apply when touching those areas and carry the binding invariants (epsilons, winding order, special texture routing, etc.).
 
 ## Commands
 
