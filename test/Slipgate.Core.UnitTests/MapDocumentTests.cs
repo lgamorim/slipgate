@@ -32,4 +32,20 @@ public class MapDocumentTests
         // Assert
         Assert.That(replaceFirst, Throws.TypeOf<NotSupportedException>());
     }
+
+    [Test]
+    public void Should_ThrowArgumentNullException_When_EntitiesIsNull()
+    {
+        // Arrange
+        // The `!` hands the constructor the null its signature forbids, which is the case under test.
+        IReadOnlyList<Entity> entities = null!;
+
+        // Act
+        Action create = () => _ = new MapDocument(entities);
+
+        // Assert
+        Assert.That(
+            create,
+            Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("entities"));
+    }
 }

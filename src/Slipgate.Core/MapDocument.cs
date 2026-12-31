@@ -10,8 +10,14 @@ public sealed record MapDocument
     /// later change to that list reaches the document.
     /// </summary>
     /// <param name="entities">The entities of the map, in the order the source lists them.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entities"/> is <see langword="null"/>.</exception>
     public MapDocument(IReadOnlyList<Entity> entities)
     {
+        if (entities is null)
+        {
+            throw new ArgumentNullException(nameof(entities));
+        }
+
         Entities = Array.AsReadOnly(entities.ToArray());
     }
 
