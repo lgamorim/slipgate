@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Slipgate is a Quake-format level toolchain for Unity 6: parse TrenchBroom `.map` files, turn brushes into game-ready meshes/colliders/entities, and validate level flow (reachability, softlocks, lock chains) with a graph-based analysis layer. **Design doc 0001 ([docs/design/0001-architecture-and-roadmap.md](docs/design/0001-architecture-and-roadmap.md)) is the plan of record** — read it before making architectural decisions. It contains the domain primer (.map format, brush→mesh pipeline, FGD), the mini-ADRs (D1–D6), the phase roadmap (Phases 0–6, plus post-v1.0 dogfooding), and the non-goals (no BSP import, no Q2/Q3 curved patches, no id Software assets — treat these as a contract).
 
-**Current status: pre-alpha, design phase.** No solution or source code exists yet; work proceeds phase by phase per the roadmap, each phase broken into M-number milestones (one PR each) during phase planning.
+**Current status: pre-alpha, Phase 0 (spike) in progress.** Work proceeds phase by phase per the roadmap, each phase broken into M-number milestones (one PR each) during phase planning.
 
 ## Architecture (dependency direction is downward only)
 
@@ -24,11 +24,11 @@ Cross-cutting invariants that span layers:
 - FGD is **generated output** from C# attributes (`[PointEntity]`, `[BrushEntity]`, `[EntityProperty]`) via a Roslyn source generator (`src/Slipgate.Generators/`) with a reflection fallback — both paths pass the same tests. C# components are the single source of truth for entities.
 - Differential testing against func_godot output is the geometry acceptance bar.
 
-Path-scoped rules live in `.claude/rules/project/` — `parsers.md`, `geometry.md`, `unity.md`, `generators.md`, `cli.md`, `frameworks.md`, and `testing.md` apply when touching those areas and carry the binding invariants (epsilons, winding order, special texture routing, etc.).
+Path-scoped rules live in `.claude/rules/project/` — `parsers.md`, `geometry.md`, `unity.md`, `generators.md`, `cli.md`, `frameworks.md`, `testing.md`, `ci.md`, and `naming.md` apply when touching those areas and carry the binding invariants (epsilons, winding order, special texture routing, etc.).
 
 ## Commands
 
-Standard .NET workflow once code exists (all must be clean before declaring work finished — `TreatWarningsAsErrors` is on):
+Standard .NET workflow (all must be clean before declaring work finished — `TreatWarningsAsErrors` is on):
 
 ```powershell
 dotnet build                                          # zero warnings required
